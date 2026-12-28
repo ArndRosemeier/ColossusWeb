@@ -264,6 +264,7 @@ export function createGame(variant: LoadedVariant, options: NewGameOptions): Gam
     mulliganAvailable: true,
     musterSkipWarned: false,
     splitSkipWarned: false,
+    angelSummonedThisTurn: false,
     selectedLegionId: null,
     legalHexes: [],
     battle: null,
@@ -1241,6 +1242,7 @@ function advanceToNextLivingPlayer(state: GameState): void {
   state.pendingEngagements = []
   state.activeEngagement = null
   state.splitSkipWarned = false
+  state.angelSummonedThisTurn = false
   for (const l of playerLegions(state, activePlayer(state).id)) {
     l.splitThisTurn = false
   }
@@ -1472,7 +1474,6 @@ function handleBattleCommand(state: GameState, command: GameCommand, rng: () => 
     case 'concedeBattle': {
       const active = battle.activePlayerId
       battle.done = true
-      battle.concededFullPoints = true
       const other = battle.units.find((u) => u.playerId !== active)
       battle.winnerPlayerId = other?.playerId ?? null
       for (const u of battle.units) {

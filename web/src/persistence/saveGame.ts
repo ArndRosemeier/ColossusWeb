@@ -181,6 +181,10 @@ export function deserializeGame(blob: SavedGameBlob, variant: LoadedVariant): Ga
   if (state.splitSkipWarned === undefined) {
     state.splitSkipWarned = false
   }
+  if (state.angelSummonedThisTurn === undefined) {
+    // Legacy saves did not track it; the open battle is the only evidence left.
+    state.angelSummonedThisTurn = state.battle?.attackerSummoned === true
+  }
   ensureUniqueLegionIds(state)
   if (state.battle) {
     if (!Array.isArray(state.battle.moveStack)) {

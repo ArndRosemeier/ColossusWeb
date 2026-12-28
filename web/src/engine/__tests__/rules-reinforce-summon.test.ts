@@ -298,6 +298,69 @@ describe('R reinforce / U summon', () => {
     ).toBe(true)
   })
 
+  it('U5: only ONE Angel summon per player per turn, across battles (Titan; Colossus setSummoned)', () => {
+    let state = twoPlayerGame(42)
+    const alice = state.players[0]!
+    const bob = state.players[1]!
+    const parent = state.legions.find((l) => l.playerId === alice.id)!
+    state = dispatch(state, {
+      type: 'split',
+      parentId: parent.id,
+      childCreatures: turn1SplitChild(state, parent),
+    })
+    const aliceLegs = state.legions.filter((l) => l.playerId === alice.id)
+    const donor = aliceLegs.find((l) => l.creatures.some((c) => c.type === 'Angel'))!
+    const attacker = aliceLegs.find((l) => l.id !== donor.id)!
+    const defender = state.legions.find((l) => l.playerId === bob.id)!
+    const plainsHexes = Object.values(state.variant.board.hexByLabel)
+      .filter((h) => h.terrain === 'Plains')
+      .map((h) => h.label)
+    attacker.hexLabel = plainsHexes[0]!
+    defender.hexLabel = plainsHexes[0]!
+    donor.hexLabel = plainsHexes[1]!
+    attacker.enteredFrom = 'Bottom'
+    attacker.creatures = [
+      { type: 'Titan', hits: 0 },
+      { type: 'Lion', hits: 0 },
+    ]
+    defender.creatures = [
+      { type: 'Titan', hits: 0 },
+      { type: 'Ogre', hits: 0 },
+    ]
+    expect(state.angelSummonedThisTurn).toBe(false)
+
+    const openSummon = (s: typeof state) => {
+      const b = s.battle!
+      b.summonState = 'firstBlood'
+      b.pendingSummon = true
+      b.phase = 'Summon'
+      b.activeHalf = 'attacker'
+      b.activePlayerId = alice.id
+    }
+    state.battle = startBattle(state, attacker, defender, () => 0.5)
+    state.phase = 'Battle'
+    openSummon(state)
+    const next = dispatch(state, { type: 'battleSummon', fromLegionId: donor.id })
+    expect(next.battle!.attackerSummoned).toBe(true)
+    expect(next.angelSummonedThisTurn).toBe(true)
+
+    // A second battle in the same turn: the Angel (now in the attacker) must not hop again.
+    const atk1 = next.legions.find((l) => l.id === attacker.id)!
+    atk1.hexLabel = plainsHexes[1]!
+    const other = next.legions.find((l) => l.id === donor.id)!
+    other.hexLabel = plainsHexes[2]!
+    const def2 = next.legions.find((l) => l.id === defender.id)!
+    def2.hexLabel = plainsHexes[2]!
+    other.enteredFrom = 'Bottom'
+    other.creatures.push({ type: 'Ogre', hits: 0 })
+    next.battle = startBattle(next, other, def2, () => 0.5)
+    openSummon(next)
+    expect(listBattleSummonSources(next, next.battle)).toEqual([])
+    const refused = dispatch(next, { type: 'battleSummon', fromLegionId: atk1.id })
+    expect(refused.battle!.attackerSummoned).toBe(false)
+    expect(refused.legions.find((l) => l.id === atk1.id)!.creatures.some((c) => c.type === 'Angel')).toBe(true)
+  })
+
   it('U4: cannot summon from an engaged donor legion', () => {
     let state = twoPlayerGame(43)
     const alice = state.players[0]!

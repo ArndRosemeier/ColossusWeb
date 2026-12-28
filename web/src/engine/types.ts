@@ -133,8 +133,6 @@ export interface BattleState {
   timeLoss: boolean
   /** Battle ended because a Titan was removed after Strikeback (player eliminated). */
   endedByTitanKill?: boolean
-  /** Full points on concede (vs half on combat) */
-  concededFullPoints?: boolean
   attackerEntrances: string[]
   defenderEntrances: string[]
   firstManeuverDone: { attacker: boolean; defender: boolean }
@@ -254,6 +252,13 @@ export interface GameState {
    * Split Done was pressed while a size-7 legion could still split — second press skips.
    */
   splitSkipWarned: boolean
+  /**
+   * The active player has already summoned an Angel this turn. Titan
+   * "Summoning Angels": *"Only one Angel can be summoned by a player during his
+   * entire Engagement Phase."* Colossus `PlayerServerSide.summoned`
+   * (`GameServerSide.java:2385`). Cleared when the next player's turn begins.
+   */
+  angelSummonedThisTurn: boolean
   selectedLegionId: string | null
   legalHexes: string[]
   battle: BattleState | null

@@ -37,6 +37,24 @@ describe('phase1 engagement', () => {
     expect(state.legions.some((l) => l.id === defender.id)).toBe(false)
   })
 
+  it('E3b: a flee that crosses 100 points still acquires an Angel (Colossus awardPoints → acquireMaybe)', () => {
+    const state = twoPlayerGame(1)
+    const attacker = state.legions[0]
+    const defender = state.legions[1]
+    defender.creatures = [
+      { type: 'Centaur', hits: 0 },
+      { type: 'Ogre', hits: 0 },
+    ]
+    attacker.creatures = attacker.creatures.slice(0, 3)
+    state.caretaker.Angel = Math.max(state.caretaker.Angel ?? 0, 2)
+    state.players[0].score = 95
+    const heightBefore = attacker.creatures.length
+    resolveEngagementConcession(state, defender, attacker, true)
+    expect(state.players[0].score).toBeGreaterThanOrEqual(100)
+    expect(attacker.creatures.length).toBe(heightBefore + 1)
+    expect(attacker.creatures.at(-1)!.type).toBe('Angel')
+  })
+
   it('E3: demilord (Guardian/Warlock) does not block flee', () => {
     const state = twoPlayerGame(1)
     const defender = state.legions[1]!

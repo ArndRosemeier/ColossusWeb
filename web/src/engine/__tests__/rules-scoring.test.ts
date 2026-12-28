@@ -29,7 +29,7 @@ function plainsBattle(): { state: GameState; battle: BattleState } {
 }
 
 describe('rules-scoring', () => {
-  it('Q5: combat win awards half Power×Skill of slain enemies', () => {
+  it('Q5: combat win awards the FULL Power×Skill of slain enemies', () => {
     const { state, battle } = plainsBattle()
     const attacker = state.legions.find((l) => l.id === battle.attackerLegionId)!
     const defender = state.legions.find((l) => l.id === battle.defenderLegionId)!
@@ -52,7 +52,7 @@ describe('rules-scoring', () => {
         u.creatureType === 'Titan'
           ? (state.players.find((p) => p.id === u.playerId)?.titanPower ?? 6)
           : t.power
-      expected += Math.floor((power * t.skill) / 2)
+      expected += power * t.skill
     }
     expect(winner.score - before).toBe(expected)
   })

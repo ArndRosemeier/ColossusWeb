@@ -61,7 +61,7 @@ exists as `concedeBattle`.
 |----|------|--------|------|------|
 | E1 | Mover picks order | pass | `findEngagements` | `rules-engagement-extras` |
 | E2 | Reveal stacks | pass | auto on `openEngagement` | `rules-engagement-extras` |
-| E3 | Flee half points | pass | `resolveEngagementConcession(..., half)` | `rules-port` |
+| E3 | Flee half points; flee/concede/agreement still acquire angels (Colossus `awardPoints` → `acquireMaybe`) | pass | `resolveEngagementConcession(..., half)`, `maybeAcquireAngel` | `rules-port` |
 | E4 | The defender may immediately flee; the attacker may not, and a Lord blocks it | pass | `canFlee` / `openEngagement` (`fleeDeclined`) / `flee` | `rules-engagement-choice`, `rules-engagement-extras` |
 | E4b | Either player may demand Battle — only once the defender's flee window is closed | pass | `startBattleFromEngagement` guard + `standFight` | `rules-engagement-choice`, `engagementChoice` (overlay) |
 | E5 | Agreement / mutual 0 | pass | `resolveAgreement` | `rules-port` |
@@ -90,7 +90,8 @@ exists as `concedeBattle`.
 | K6–K9 | Rangestrike / LOS (terrain+chits) / lords / Warlock / dead-adjacent | pass | `battleLos.ts` / `battleStrike.ts` | `rules-rangestrike` |
 | R1–R3 | Defender reinforce turn 4 | pass | `battleReinforce` | `rules-reinforce-summon` |
 | U1–U4 | Angel summon (one window: first Maneuver after first blood only) | pass | `summonState` / `battleSummon` | `rules-reinforce-summon` |
-| Q4–Q6 | Angels / scoring / titan power | pass | `rules-scoring` | |
+| U5 | Only one Angel summon per player per Engagement Phase (Titan "Summoning Angels"; `GameServerSide.java:2385`) — fixed 2026-12-28, was per battle | pass | `angelSummonedThisTurn` | `rules-reinforce-summon` |
+| Q4–Q6 | Angels / scoring / titan power — a battle win scores the FULL value of slain enemies (fixed 2026-12-28; it scored half) | pass | `rules-scoring` | |
 | Q8–Q9 | Leftover half points + markers | pass | `checkTitanDeath` | `rules-engagement-extras`, `titanDeathBattle` |
 | L1–L2 | Dice etiquette | n/a | digital RNG | `rules-gaps` todo |
 
