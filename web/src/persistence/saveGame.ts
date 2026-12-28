@@ -1,7 +1,7 @@
 import type { LoadedVariant } from '../variant/loadVariant'
 import { allMarkersForColor, ensureUniqueLegionIds } from '../engine/GameEngine'
 import { canFlee } from '../engine/engagement'
-import type { GameState, PlayerState } from '../engine/types'
+import { isStackVisibility, type GameState, type PlayerState } from '../engine/types'
 import { normalizeAiDifficulty } from '../ai/difficulty'
 
 export const SAVE_STORAGE_KEY = 'colossusweb.save.v1'
@@ -180,6 +180,12 @@ export function deserializeGame(blob: SavedGameBlob, variant: LoadedVariant): Ga
   }
   if (state.splitSkipWarned === undefined) {
     state.splitSkipWarned = false
+  }
+  if (state.stackVisibility === undefined) {
+    // Saves from before the setting showed every human stack in full.
+    state.stackVisibility = 'revealed'
+  } else if (!isStackVisibility(state.stackVisibility)) {
+    throw new Error(`Saved game has an unknown stackVisibility: ${String(state.stackVisibility)}`)
   }
   if (state.angelSummonedThisTurn === undefined) {
     // Legacy saves did not track it; the open battle is the only evidence left.

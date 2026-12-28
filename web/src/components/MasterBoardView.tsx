@@ -18,6 +18,7 @@ import { bestRecruit } from '../engine/recruit'
 import { movementRecruitPreview } from '../ui/movementRecruitPreview'
 import type { GameCommand, GameState, Legion } from '../engine/types'
 import { boardInteraction } from '../ui/boardInteraction'
+import { legionTurnStatus, TURN_STATUS_LABEL, type LegionTurnStatus, type TurnMarks } from '../ui/turnMarks'
 import type { MasterMoveAnim } from '../ui/moveAnimation'
 import { pointsToSvg, usePathTween } from '../ui/usePathTween'
 import { usePresentationMode, type PresentationMode } from '../ui/presentationMode'
@@ -97,6 +98,22 @@ interface Props {
   /** When set, split/muster UI appears next to the selected own legion. */
   dispatch?: (cmd: GameCommand) => void
   interactive?: boolean
+  /** This client's planning marks ("stay" / "no split"); see `ui/turnMarks.ts`. */
+  turnMarks?: TurnMarks
+}
+
+const NO_MARKS: TurnMarks = new Set()
+
+/** Badge look per turn status: fill, glyph. */
+const TURN_BADGE: Record<LegionTurnStatus, { fill: string; glyph: string } | null> = {
+  splitOpen: null,
+  mustSplit: { fill: '#c0392b', glyph: '!' },
+  split: { fill: '#3f7fbf', glyph: '⑂' },
+  noSplit: { fill: '#6b6b6b', glyph: '–' },
+  unmoved: { fill: '#e0a020', glyph: '•' },
+  moved: { fill: '#2f9e4f', glyph: '✓' },
+  staying: { fill: '#6b6b6b', glyph: '⏸' },
+  mustLeave: { fill: '#c0392b', glyph: '!' },
 }
 
 function markerCenter(
@@ -205,6 +222,7 @@ export function MasterBoardView({
   onMoveAnimDone,
   dispatch,
   interactive = false,
+  turnMarks = NO_MARKS,
 }: Props) {
   const mode = usePresentationMode()
   const modern = mode === 'animated'
@@ -576,6 +594,9 @@ export function MasterBoardView({
               leg.playerId === player.id &&
               Boolean(leg.musteredThisTurn)
             const showLastMuster = Boolean(leg.musteredThisTurn)
+            const turnStatus = legionTurnStatus(state, leg, turnMarks)
+            const turnBadge = turnStatus ? TURN_BADGE[turnStatus] : null
+            const badgeR = Math.max(5, markerSize * 0.16)
             return (
               <g
                 key={leg.id}
@@ -645,6 +666,35 @@ export function MasterBoardView({
                       height={pendingMusterChit}
                     />
                     <title>{`Best muster: ${pendingCreature}`}</title>
+                  </g>
+                )}
+                {turnStatus && turnBadge && (
+                  <g
+                    className={`turn-badge turn-badge--${turnStatus}`}
+                    data-turn-status={turnStatus}
+                    pointerEvents="none"
+                  >
+                    <circle
+                      cx={x + badgeR * 0.6}
+                      cy={y + badgeR * 0.6}
+                      r={badgeR}
+                      fill={turnBadge.fill}
+                      stroke="#fff"
+                      strokeWidth={1.5}
+                    />
+                    <text
+                      x={x + badgeR * 0.6}
+                      y={y + badgeR * 0.6}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fontSize={badgeR * 1.3}
+                      fontWeight={700}
+                      fontFamily="sans-serif"
+                      fill="#fff"
+                    >
+                      {turnBadge.glyph}
+                    </text>
+                    <title>{`${leg.markerId}: ${TURN_STATUS_LABEL[turnStatus]}`}</title>
                   </g>
                 )}
                 {showLastMuster && leg.musteredThisTurn && (

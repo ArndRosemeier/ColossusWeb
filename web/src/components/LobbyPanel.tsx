@@ -22,6 +22,13 @@ import { cuedPlayerName, cuedRoom, type CuedPlayer } from '../net/cuedPlayer'
 import { cleanName, saveLocalPlayerName, type LocalPlayer } from '../net/identity'
 import { seatOf, startRefusal, type RoomWorld } from '../net/room'
 import type { ConnectionPhase, HubSession, LobbyRoom } from '../net/session'
+import type { StackVisibility } from '../engine/types'
+
+const STACK_VISIBILITY_SHORT: Record<StackVisibility, string> = {
+  revealed: 'revealed only',
+  hidden: 'hidden',
+  open: 'open',
+}
 
 /** `?room=CODE` — the lobby page's Join link (`docs/LOBBY.md` in the gameserver repo). */
 export function roomCodeFromUrl(search: string): string | null {
@@ -47,6 +54,7 @@ export interface LobbyPanelViewProps {
   myToken: string
   variantName: string
   maxPlayers: number
+  stackVisibility: StackVisibility
   gameName: string
   onGameNameChange: (value: string) => void
   rooms: readonly LobbyRoom[]
@@ -176,7 +184,8 @@ export function LobbyPanelView(props: LobbyPanelViewProps) {
               </button>
             </div>
             <p className="hint">
-              Variant {props.variantName} · up to {props.maxPlayers} players.
+              Variant {props.variantName} · up to {props.maxPlayers} players · opponents' stacks:{' '}
+              {STACK_VISIBILITY_SHORT[props.stackVisibility]}.
               {named ? '' : ' Enter your name first.'}
             </p>
           </div>
@@ -254,7 +263,8 @@ function RoomView(props: LobbyPanelViewProps & { room: NonNullable<LobbyPanelVie
         <strong>{world.displayName}</strong>{' '}
         <span className="muted">
           room {code} · {world.variant} · {world.status} ·{' '}
-          {world.status === 'started' ? world.seats.length : world.members.length}/{world.maxPlayers} players
+          {world.status === 'started' ? world.seats.length : world.members.length}/{world.maxPlayers} players ·
+          opponents' stacks {STACK_VISIBILITY_SHORT[world.stackVisibility ?? 'revealed']}
         </span>
       </p>
       <p className="hint">
@@ -318,11 +328,12 @@ interface Props {
   onPlayerChange: (player: LocalPlayer) => void
   variantName: string
   maxPlayers: number
+  stackVisibility: StackVisibility
   /** Open the started game this browser is in. */
   onEnter: () => void
 }
 
-export function LobbyPanel({ session, cued, player, onPlayerChange, variantName, maxPlayers, onEnter }: Props) {
+export function LobbyPanel({ session, cued, player, onPlayerChange, variantName, maxPlayers, stackVisibility, onEnter }: Props) {
   const snap = useSyncExternalStore(session.subscribe, session.getSnapshot)
   const [gameName, setGameName] = useState(() => (player.name ? `${player.name}'s game` : ''))
   const [busy, setBusy] = useState(false)
@@ -431,6 +442,7 @@ export function LobbyPanel({ session, cued, player, onPlayerChange, variantName,
       myToken={player.token}
       variantName={variantName}
       maxPlayers={maxPlayers}
+      stackVisibility={stackVisibility}
       gameName={gameName}
       onGameNameChange={setGameName}
       rooms={snap.rooms}
@@ -440,7 +452,7 @@ export function LobbyPanel({ session, cued, player, onPlayerChange, variantName,
       busy={busy}
       onCreate={() =>
         void run(() =>
-          session.create({ displayName: gameName, variant: variantName, maxPlayers, cuedRaum: raum }),
+          session.create({ displayName: gameName, variant: variantName, maxPlayers, cuedRaum: raum, stackVisibility }),
         )
       }
       onJoin={(code) => void run(() => session.join(code))}

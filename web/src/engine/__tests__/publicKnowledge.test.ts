@@ -3,6 +3,7 @@ import { dispatch } from '../GameEngine'
 import {
   clearPublicKnowledge,
   formatPublicContents,
+  HOTSEAT_VIEWER,
   publicViewSlots,
   recruitersRevealedFor,
   revealAll,
@@ -27,7 +28,7 @@ describe('publicKnowledge', () => {
     expect(mine).toHaveLength(2)
     for (const leg of mine) {
       expect(leg.knownPublic).toEqual([])
-      expect(publicViewSlots(g, leg).every((s) => s.kind === 'unknown')).toBe(true)
+      expect(publicViewSlots(g, leg, HOTSEAT_VIEWER).every((s) => s.kind === 'unknown')).toBe(true)
       expect(formatPublicContents(g, leg)).toBe('?, ?, ?, ?')
     }
   })
@@ -52,7 +53,7 @@ describe('publicKnowledge', () => {
     leg.creatures.push({ type: 'Cyclops', hits: 0 })
     revealRecruit(g, leg, 'Cyclops')
     expect(leg.knownPublic.sort()).toEqual(['Cyclops', 'Gargoyle', 'Gargoyle'].sort())
-    const slots = publicViewSlots(g, leg)
+    const slots = publicViewSlots(g, leg, HOTSEAT_VIEWER)
     expect(slots.filter((s) => s.kind === 'known').map((s) => (s as { type: string }).type).sort()).toEqual(
       ['Cyclops', 'Gargoyle', 'Gargoyle'].sort(),
     )
@@ -84,18 +85,74 @@ describe('publicKnowledge', () => {
     bob.kind = 'ai'
     const leg = g.legions.find((l) => l.playerId === bob.id)!
     clearPublicKnowledge(leg)
-    expect(publicViewSlots(g, leg).every((s) => s.kind === 'unknown')).toBe(true)
+    expect(publicViewSlots(g, leg, HOTSEAT_VIEWER).every((s) => s.kind === 'unknown')).toBe(true)
     revealAll(leg)
     expect(leg.knownPublic).toEqual(leg.creatures.map((c) => c.type))
-    expect(publicViewSlots(g, leg).every((s) => s.kind === 'known')).toBe(true)
+    expect(publicViewSlots(g, leg, HOTSEAT_VIEWER).every((s) => s.kind === 'known')).toBe(true)
   })
 
-  it('human-owned legions always show full contents in the UI view', () => {
+  it('hotseat: human-owned legions always show full contents in the UI view', () => {
     const g = twoPlayerGame(3)
     const alice = g.players[0]!
     alice.kind = 'human'
     const leg = g.legions.find((l) => l.playerId === alice.id)!
     clearPublicKnowledge(leg)
-    expect(publicViewSlots(g, leg).every((s) => s.kind === 'known')).toBe(true)
+    expect(publicViewSlots(g, leg, HOTSEAT_VIEWER).every((s) => s.kind === 'known')).toBe(true)
+  })
+
+  describe('online stack visibility (per game)', () => {
+    const setup = (mode: 'open' | 'revealed' | 'hidden') => {
+      const g = twoPlayerGame(3)
+      g.stackVisibility = mode
+      const alice = g.players[0]!
+      const bob = g.players[1]!
+      const bobLeg = g.legions.find((l) => l.playerId === bob.id)!
+      clearPublicKnowledge(bobLeg)
+      bobLeg.knownPublic = [bobLeg.creatures[0]!.type]
+      const aliceLeg = g.legions.find((l) => l.playerId === alice.id)!
+      clearPublicKnowledge(aliceLeg)
+      return { g, alice, bob, bobLeg, aliceLeg }
+    }
+    const known = (slots: { kind: string }[]) => slots.filter((s) => s.kind === 'known').length
+
+    it('a seat always sees its own stacks in full, in every mode', () => {
+      for (const mode of ['open', 'revealed', 'hidden'] as const) {
+        const { g, alice, aliceLeg } = setup(mode)
+        const view = publicViewSlots(g, aliceLeg, { kind: 'seat', playerId: alice.id })
+        expect(known(view)).toBe(aliceLeg.creatures.length)
+      }
+    })
+
+    it('open shows an opponent stack in full', () => {
+      const { g, alice, bobLeg } = setup('open')
+      expect(known(publicViewSlots(g, bobLeg, { kind: 'seat', playerId: alice.id }))).toBe(bobLeg.creatures.length)
+    })
+
+    it('revealed (the default) shows only what was revealed — human opponents no longer show in full', () => {
+      const { g, alice, bobLeg } = setup('revealed')
+      expect(known(publicViewSlots(g, bobLeg, { kind: 'seat', playerId: alice.id }))).toBe(1)
+      expect(formatPublicContents(g, bobLeg).split('?').length - 1).toBe(bobLeg.creatures.length - 1)
+    })
+
+    it('hidden shows nothing, until the stack is in the engagement on the board', () => {
+      const { g, alice, bobLeg, aliceLeg } = setup('hidden')
+      const viewer = { kind: 'seat', playerId: alice.id } as const
+      expect(known(publicViewSlots(g, bobLeg, viewer))).toBe(0)
+      revealAll(bobLeg)
+      g.activeEngagement = {
+        attackerId: aliceLeg.id,
+        defenderId: bobLeg.id,
+        revealed: true,
+        proposal: null,
+        proposedBy: null,
+        fleeDeclined: false,
+      }
+      expect(known(publicViewSlots(g, bobLeg, viewer))).toBe(bobLeg.creatures.length)
+    })
+
+    it('a spectator owns nothing', () => {
+      const { g, aliceLeg } = setup('revealed')
+      expect(known(publicViewSlots(g, aliceLeg, { kind: 'seat', playerId: null }))).toBe(0)
+    })
   })
 })

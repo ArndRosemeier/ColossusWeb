@@ -350,7 +350,9 @@ function LegionContents({
         </div>
       </div>
       <div className="chit-row">
-        {publicViewSlots(state, legion).map((slot, i) => {
+        {/* Both engaged legions are revealed (`openEngagement` → `revealAll`), so the
+            neutral public view is the full contents in every visibility mode. */}
+        {publicViewSlots(state, legion, null).map((slot, i) => {
           if (slot.kind === 'unknown') {
             return <UnknownChit key={`eng-unk-${i}`} size={40} />
           }

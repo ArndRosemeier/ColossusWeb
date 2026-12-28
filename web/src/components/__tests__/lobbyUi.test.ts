@@ -24,6 +24,7 @@ function props(over: Partial<LobbyPanelViewProps> = {}): LobbyPanelViewProps {
     myToken: ME,
     variantName: 'Default',
     maxPlayers: 6,
+    stackVisibility: 'revealed',
     gameName: "Arnd's game",
     onGameNameChange: noop,
     rooms: [],

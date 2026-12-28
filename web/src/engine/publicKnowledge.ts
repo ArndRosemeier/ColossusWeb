@@ -73,13 +73,49 @@ export function revealRecruit(state: GameState, legion: Legion, recruit: string)
  * What a spectator / opponent should see.
  * Human-owned legions are always shown in full (owner knowledge).
  */
+/**
+ * WHO is looking. `hotseat`: one screen holds every human seat, so every
+ * human-owned stack is the viewer's own. `seat`: an online client holding
+ * `playerId` (`null` for a spectator, who owns nothing).
+ */
+export type Viewer = { readonly kind: 'hotseat' } | { readonly kind: 'seat'; readonly playerId: string | null }
+
+export const HOTSEAT_VIEWER: Viewer = { kind: 'hotseat' }
+
+/** Does `viewer` own `legion` (and so see all of it)? */
+function viewerOwns(state: GameState, legion: Legion, viewer: Viewer | null): boolean {
+  if (viewer === null) return false
+  if (viewer.kind === 'seat') return viewer.playerId !== null && viewer.playerId === legion.playerId
+  return state.players.find((p) => p.id === legion.playerId)?.kind === 'human'
+}
+
+/** Is `legion` one of the two in the engagement or battle on the board right now? */
+function isOnTheTable(state: GameState, legion: Legion): boolean {
+  const eng = state.activeEngagement
+  if (eng && (eng.attackerId === legion.id || eng.defenderId === legion.id)) return true
+  const battle = state.battle
+  return Boolean(
+    battle && !battle.done && (battle.attackerLegionId === legion.id || battle.defenderLegionId === legion.id),
+  )
+}
+
+/**
+ * THE ONE answer to "what does this viewer see inside this stack", by the
+ * game's `stackVisibility`. `viewer === null` is the neutral public view used
+ * for SHARED text (the log, the message), which every client receives — so it
+ * never shows more than an opponent would see.
+ */
 export function publicViewSlots(
   state: GameState,
   legion: Legion,
+  viewer: Viewer | null,
 ): PublicSlot[] {
-  const owner = state.players.find((p) => p.id === legion.playerId)
-  if (owner?.kind === 'human') {
-    return legion.creatures.map((c) => ({ kind: 'known' as const, type: c.type }))
+  const full = (): PublicSlot[] => legion.creatures.map((c) => ({ kind: 'known' as const, type: c.type }))
+  if (viewerOwns(state, legion, viewer)) return full()
+  const mode = state.stackVisibility
+  if (mode === 'open') return full()
+  if (mode === 'hidden' && !isOnTheTable(state, legion)) {
+    return legion.creatures.map(() => ({ kind: 'unknown' as const }))
   }
   const known = [...legion.knownPublic]
   // Drop known entries that no longer exist (should be rare; keep multiset consistent)
@@ -98,8 +134,9 @@ export function publicViewSlots(
   return shown
 }
 
+/** Contents as SHARED text (log, message): the neutral public view. */
 export function formatPublicContents(state: GameState, legion: Legion): string {
-  return publicViewSlots(state, legion)
+  return publicViewSlots(state, legion, null)
     .map((s) => (s.kind === 'known' ? s.type : '?'))
     .join(', ')
 }

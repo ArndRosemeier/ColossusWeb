@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.12",
+    "date": "2026-12-28",
+    "changes": [
+      "Winning a battle now scores the full value of the enemy creatures you killed, as in the board game. It used to score only half. Only a legion that flees still gives half points.",
+      "You can now summon only one Angel per turn, even if you fight several battles that turn.",
+      "Winning because the enemy fled, conceded or agreed to lose now earns an Angel when it takes you past a 100-point step, just like winning a battle.",
+      "New setting for opponents' stacks: show only what was revealed (the default, as against the computer), hidden (only the stack height) or open (everything). Choose it on the title screen before you start or create a game.",
+      "In online games you can now look at your own stacks, and anyone else's, while another player is moving. Your stacks stay listed on the right.",
+      "Badges on the board show which of your stacks have moved, which have not yet, and which must split or leave. You can tick a stack as \"Stay\" or \"No split\" as a note to yourself."
+    ]
+  },
+  {
     "version": "1.11",
     "date": "2026-11-06",
     "changes": [

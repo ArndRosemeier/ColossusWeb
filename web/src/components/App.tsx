@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { HOTSEAT_VIEWER, type Viewer } from '../engine/publicKnowledge'
+import { toggleMark, type TurnMarks } from '../ui/turnMarks'
 import { WhatsNewButton } from './WhatsNew'
 import { isAiActing, pickAiCommand } from '../ai/simpleAi'
 import {
@@ -89,6 +91,8 @@ function stepAi(state: GameState, batch: number): GameState {
 export default function App() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  /** Planning marks ("stay" / "no split"): this client's own notes, never published. */
+  const [turnMarks, setTurnMarks] = useState<TurnMarks>(() => new Set())
   const [state, setState] = useState<GameState | null>(null)
   const [saveMeta, setSaveMeta] = useState<SavedGameMeta | null>(null)
   const [saveFlash, setSaveFlash] = useState<string | null>(null)
@@ -381,6 +385,12 @@ export default function App() {
   const mySeat = online && hub.world !== null ? hub.world.seats.indexOf(player.token) : -1
   const myPlayerId =
     online && state !== null && mySeat >= 0 ? (state.players[mySeat]?.id ?? null) : null
+  const viewer: Viewer = online ? { kind: 'seat', playerId: myPlayerId } : HOTSEAT_VIEWER
+  const onToggleMark = (legionId: string) => {
+    if (!state) return
+    const legion = state.legions.find((l) => l.id === legionId)
+    if (legion) setTurnMarks((marks) => toggleMark(state, marks, legion))
+  }
   const myTurn =
     !online ? true : state !== null && myPlayerId !== null && isMyTurn(state, myPlayerId)
   const interactive = Boolean(state) && !aiActing && !busy && !gameOver && myTurn
@@ -545,10 +555,16 @@ export default function App() {
 
   const onLegionClick = (legionId: string) => {
     if (!state) return
-    // Selecting is itself acting: a spectator or the other seat is told why,
-    // rather than the click vanishing.
+    // Off-turn (the other seat's turn, an AI playing, a spectator) a click still
+    // INSPECTS: `selectLegion` is local-only (`sync.ts` LOCAL_ONLY_COMMANDS), never
+    // published, and every action overlay is gated by `interactive`, so looking
+    // at a stack can never act. Players asked to see their stacks while waiting.
     if (!boardGate.canAct) {
-      notify(boardGate.refusal)
+      if (state.winnerId || state.draw) {
+        notify(boardGate.refusal)
+        return
+      }
+      apply({ type: 'selectLegion', legionId })
       return
     }
     // Toggle off when re-clicking the selected legion during split/muster
@@ -792,6 +808,7 @@ export default function App() {
               onMoveAnimDone={onMoveAnimDone}
               dispatch={apply}
               interactive={interactive}
+              turnMarks={turnMarks}
             />
           )}
           <BoardDecisionOverlay
@@ -817,6 +834,9 @@ export default function App() {
           interactive={interactive}
           pendingStrike={pendingStrike}
           myPlayerId={myPlayerId}
+          viewer={viewer}
+          turnMarks={turnMarks}
+          onToggleMark={onToggleMark}
         />
       </main>
       {victory.celebration && <VictoryCelebration key={victory.celebration.id} celebrationId={victory.celebration.id}

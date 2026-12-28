@@ -265,6 +265,7 @@ export function createGame(variant: LoadedVariant, options: NewGameOptions): Gam
     musterSkipWarned: false,
     splitSkipWarned: false,
     angelSummonedThisTurn: false,
+    stackVisibility: options.stackVisibility ?? 'revealed',
     selectedLegionId: null,
     legalHexes: [],
     battle: null,
@@ -761,15 +762,17 @@ function selectLegion(state: GameState, legionId: string): void {
     return
   }
 
-  // Inspection (own or enemy) — enemy AI stacks show public knowledge only
+  // Inspection (own or enemy). The contents are NOT put in the message: the
+  // engine does not know who is looking, and the side panel shows them through
+  // the viewer-aware `publicViewSlots` (the game's stack-visibility setting).
   const lastMuster = !isMine && legion.musteredThisTurn
     ? ` Last muster: ${legion.musteredThisTurn} @${legion.hexLabel}.`
     : ''
   if (state.phase === 'Move' && !isMine) {
-    state.message = `${legion.markerId}: movement preview (rolls 1–6). [${formatPublicContents(state, legion)}]${lastMuster}`
+    state.message = `${legion.markerId}: movement preview (rolls 1–6).${lastMuster}`
     return
   }
-  state.message = `${legion.markerId}: [${formatPublicContents(state, legion)}]${lastMuster}`
+  state.message = `${legion.markerId} @${legion.hexLabel}.${lastMuster}`
 }
 
 function doSplit(state: GameState, parentId: string, childTypes: string[]): void {

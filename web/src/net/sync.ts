@@ -71,6 +71,7 @@ export function multiplayerSeatOptions(world: RoomWorld): NewGameOptions {
     variantName: world.variant,
     seed: gameSeedFor(world.gameId),
     diceMode: 'physical',
+    stackVisibility: world.stackVisibility ?? 'revealed',
     players,
   }
 }
