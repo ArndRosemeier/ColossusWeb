@@ -70,8 +70,9 @@ describe('redesigned title screen preserves setup authority', () => {
     await edit('Ariadne type', 'human')
     await edit('CPU 1 AI personality', 'aggressive')
     await click(host.querySelector('[aria-label="Remove CPU 2"]')!)
+    await edit("Opponents' stacks", 'hidden')
     await click(button('Begin campaign'))
-    expect(onStart).toHaveBeenCalledExactlyOnceWith({ variantName: 'Abyssal6', players: [
+    expect(onStart).toHaveBeenCalledExactlyOnceWith({ variantName: 'Abyssal6', stackVisibility: 'hidden', players: [
       { name: 'Ariadne', kind: 'human', colorId: 'Gold', aiProfileId: undefined },
       { name: 'CPU 1', kind: 'ai', colorId: 'Blue', aiProfileId: 'aggressive', aiDifficultyId: 'normal' },
     ] })

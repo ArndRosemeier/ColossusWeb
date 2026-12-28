@@ -151,3 +151,21 @@ describe('parsing', () => {
     expect(parseRoomMeta({ ...meta, v: 2 })).toBeNull()
   })
 })
+
+describe('stack visibility (chosen at Create)', () => {
+  it('defaults to revealed, travels into the opening board, and a bad value is refused', () => {
+    const world = lobby()
+    expect(world.stackVisibility).toBe('revealed')
+    const hidden = createWorld({
+      displayName: 'H', variant: 'Default', maxPlayers: 2, creator: { token: A, name: 'A' }, conn: 1, stackVisibility: 'hidden',
+    })
+    const withB = hostHandle(hidden, { t: 'hello', token: B, name: 'B', heldRev: null, gameId: null }, 2).world
+    const game = createGame(variant, { ...multiplayerSeatOptions(withB), variantName: 'Default' })
+    expect(game.stackVisibility).toBe('hidden')
+    expect(() => parseWorld({ ...world, stackVisibility: 'peek' })).toThrow()
+    // A world from before the setting existed still parses.
+    const legacy: Record<string, unknown> = { ...world }
+    delete legacy.stackVisibility
+    expect(parseWorld(legacy).stackVisibility).toBeUndefined()
+  })
+})

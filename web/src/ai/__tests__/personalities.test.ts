@@ -69,7 +69,7 @@ describe('AI personalities', () => {
     const cmd2 = pickAiCommand(state, () => 0.5)
     expect(cmd2).toEqual({ type: 'proposeAgreement', kind: 'fight' })
 
-    // Balanced flees clear attacker wins (denies summon; same half points as a wipe)
+    // Balanced flees clear attacker wins (denies summon; half the points a wipe gives)
     bob.aiProfileId = 'balanced'
     const cmd3 = pickAiCommand(state, () => 0.5)
     expect(cmd3).toEqual({ type: 'flee' })

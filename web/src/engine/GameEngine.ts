@@ -264,6 +264,8 @@ export function createGame(variant: LoadedVariant, options: NewGameOptions): Gam
     mulliganAvailable: true,
     musterSkipWarned: false,
     splitSkipWarned: false,
+    angelSummonedThisTurn: false,
+    stackVisibility: options.stackVisibility ?? 'revealed',
     selectedLegionId: null,
     legalHexes: [],
     battle: null,
@@ -760,15 +762,17 @@ function selectLegion(state: GameState, legionId: string): void {
     return
   }
 
-  // Inspection (own or enemy) — enemy AI stacks show public knowledge only
+  // Inspection (own or enemy). The contents are NOT put in the message: the
+  // engine does not know who is looking, and the side panel shows them through
+  // the viewer-aware `publicViewSlots` (the game's stack-visibility setting).
   const lastMuster = !isMine && legion.musteredThisTurn
     ? ` Last muster: ${legion.musteredThisTurn} @${legion.hexLabel}.`
     : ''
   if (state.phase === 'Move' && !isMine) {
-    state.message = `${legion.markerId}: movement preview (rolls 1–6). [${formatPublicContents(state, legion)}]${lastMuster}`
+    state.message = `${legion.markerId}: movement preview (rolls 1–6).${lastMuster}`
     return
   }
-  state.message = `${legion.markerId}: [${formatPublicContents(state, legion)}]${lastMuster}`
+  state.message = `${legion.markerId} @${legion.hexLabel}.${lastMuster}`
 }
 
 function doSplit(state: GameState, parentId: string, childTypes: string[]): void {
@@ -1241,6 +1245,7 @@ function advanceToNextLivingPlayer(state: GameState): void {
   state.pendingEngagements = []
   state.activeEngagement = null
   state.splitSkipWarned = false
+  state.angelSummonedThisTurn = false
   for (const l of playerLegions(state, activePlayer(state).id)) {
     l.splitThisTurn = false
   }
@@ -1472,7 +1477,6 @@ function handleBattleCommand(state: GameState, command: GameCommand, rng: () => 
     case 'concedeBattle': {
       const active = battle.activePlayerId
       battle.done = true
-      battle.concededFullPoints = true
       const other = battle.units.find((u) => u.playerId !== active)
       battle.winnerPlayerId = other?.playerId ?? null
       for (const u of battle.units) {

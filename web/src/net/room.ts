@@ -20,6 +20,7 @@
  * accepted only from the connection the token is currently on.
  */
 
+import { isStackVisibility, type StackVisibility } from '../engine/types'
 import type { SavedGameBlob } from '../persistence/saveGame'
 import { NetError } from './failure'
 import { cleanName, isLegalToken } from './identity'
@@ -58,6 +59,8 @@ export interface RoomWorld {
   readonly game: SavedGameBlob | null
   /** The cued room (`raum`) this game was created for, so invitees find it (`cued.ts`). */
   readonly cuedRaum?: string | null
+  /** What players see of opponents' stacks; chosen at Create. Absent means `revealed`. */
+  readonly stackVisibility?: StackVisibility
 }
 
 /** What the lobby list shows, carried in the GameHub room `meta`. */
@@ -97,6 +100,7 @@ export function createWorld(options: {
   creator: { token: string; name: string }
   conn: number | null
   cuedRaum?: string | null
+  stackVisibility?: StackVisibility
 }): RoomWorld {
   return {
     v: PROTOCOL_VERSION,
@@ -113,6 +117,7 @@ export function createWorld(options: {
     lastBy: null,
     game: null,
     cuedRaum: options.cuedRaum ?? null,
+    stackVisibility: options.stackVisibility ?? 'revealed',
   }
 }
 
@@ -181,6 +186,7 @@ export function parseWorld(value: unknown): RoomWorld {
   if (typeof w.rev !== 'number' || !Number.isInteger(w.rev) || w.rev < 0) fail('rev')
   if (w.lastBy !== null && !isLegalToken(w.lastBy)) fail('lastBy')
   if (w.cuedRaum !== undefined && w.cuedRaum !== null && typeof w.cuedRaum !== 'string') fail('cuedRaum')
+  if (w.stackVisibility !== undefined && !isStackVisibility(w.stackVisibility)) fail('stackVisibility')
   if (w.status === 'started') {
     if (w.seats!.length < 2) fail('a started game needs at least 2 seats')
     if (w.game === null || typeof w.game !== 'object') fail('a started game needs its state')

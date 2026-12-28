@@ -51,7 +51,7 @@ export function aiDefenderShouldFlee(state: GameState): boolean {
     (outcome === 'draw' && defProfile.id === 'cautious')
 
   // Aggressive still fights many bad odds; only flee when utterly crushed
-  // (flee denies angel summon while scoring the same half points as a wipe).
+  // (flee denies angel summon and gives up only half the points a lost battle would).
   if (defProfile.id === 'aggressive') {
     return attackerCrushing && (ratio >= 3.0 || heightRatio >= 4)
   }

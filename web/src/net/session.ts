@@ -21,7 +21,7 @@
  * instances never open a socket.
  */
 
-import type { GameState } from '../engine/types'
+import type { GameState, StackVisibility } from '../engine/types'
 import { serializeGame, type SavedGameBlob } from '../persistence/saveGame'
 import { forgetActiveGame, rememberActiveGame } from './activeGame'
 import { describeFailure, NetError, type FailureDescription } from './failure'
@@ -307,6 +307,7 @@ export class HubSession implements MoveSink {
     maxPlayers: number
     /** The cued invitation room this game is for (`cued.ts` `room`), if any. */
     cuedRaum?: string | null
+    stackVisibility?: StackVisibility
   }): Promise<void> {
     await this.start()
     const hub = this.requireHub()
@@ -317,6 +318,7 @@ export class HubSession implements MoveSink {
       creator: this.player,
       conn: hub.you,
       cuedRaum: options.cuedRaum ?? null,
+      stackVisibility: options.stackVisibility ?? 'revealed',
     })
     await this.openRoom(world)
   }

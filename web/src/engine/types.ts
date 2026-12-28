@@ -133,8 +133,6 @@ export interface BattleState {
   timeLoss: boolean
   /** Battle ended because a Titan was removed after Strikeback (player eliminated). */
   endedByTitanKill?: boolean
-  /** Full points on concede (vs half on combat) */
-  concededFullPoints?: boolean
   attackerEntrances: string[]
   defenderEntrances: string[]
   firstManeuverDone: { attacker: boolean; defender: boolean }
@@ -254,6 +252,15 @@ export interface GameState {
    * Split Done was pressed while a size-7 legion could still split — second press skips.
    */
   splitSkipWarned: boolean
+  /**
+   * The active player has already summoned an Angel this turn. Titan
+   * "Summoning Angels": *"Only one Angel can be summoned by a player during his
+   * entire Engagement Phase."* Colossus `PlayerServerSide.summoned`
+   * (`GameServerSide.java:2385`). Cleared when the next player's turn begins.
+   */
+  angelSummonedThisTurn: boolean
+  /** See {@link StackVisibility}. */
+  stackVisibility: StackVisibility
   selectedLegionId: string | null
   legalHexes: string[]
   battle: BattleState | null
@@ -342,6 +349,23 @@ export type GameCommand =
    */
   | { type: 'commitDice'; values?: number[] }
 
+/**
+ * What a player sees inside OTHER players' stacks, chosen per game.
+ *  - `open`: everything, always.
+ *  - `revealed`: only what play has revealed (recruiters, engagements, battle
+ *    survivors) — how AI stacks have always been shown. The default.
+ *  - `hidden`: nothing but the stack height, except while the stack is in the
+ *    engagement or battle on the board (the rules reveal both legions there).
+ * Your OWN stacks are always fully visible to you.
+ */
+export type StackVisibility = 'open' | 'revealed' | 'hidden'
+
+export const STACK_VISIBILITIES: readonly StackVisibility[] = ['revealed', 'hidden', 'open']
+
+export function isStackVisibility(value: unknown): value is StackVisibility {
+  return value === 'open' || value === 'revealed' || value === 'hidden'
+}
+
 export interface NewGameOptions {
   players: {
     name: string
@@ -359,4 +383,6 @@ export interface NewGameOptions {
   diceMode?: DiceRollMode
   /** Variant folder name under public/variants (Default, Abyssal6, …). */
   variantName?: string
+  /** Omitted means `revealed`. */
+  stackVisibility?: StackVisibility
 }

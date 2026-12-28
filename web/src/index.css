@@ -1213,6 +1213,39 @@ button:disabled {
   border-color: color-mix(in srgb, var(--copper) 55%, var(--panel-edge));
 }
 
+.legion-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.3rem;
+  margin-bottom: 0.4rem;
+}
+
+.legion-row > button.legion {
+  margin-bottom: 0;
+  flex: 1;
+}
+
+.legion-list button.turn-mark-toggle {
+  flex-shrink: 0;
+  width: auto;
+  padding: 0.2rem 0.45rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.legion-list button.turn-mark-toggle.active {
+  outline: 2px solid var(--copper);
+}
+
+.turn-status--unmoved {
+  color: #e0a020;
+}
+
+.turn-status--staying,
+.turn-status--noSplit {
+  font-style: italic;
+}
+
 .legion.selected {
   outline: 2px solid var(--copper);
   outline-offset: 1px;

@@ -9,7 +9,7 @@ import {
   undoableSplitChildren,
   unseparatedSplitStacks,
 } from '../engine/GameEngine'
-import { publicViewSlots } from '../engine/publicKnowledge'
+import { HOTSEAT_VIEWER, publicViewSlots, type Viewer } from '../engine/publicKnowledge'
 import type { GameCommand, GameState, PlayerState } from '../engine/types'
 import { UnknownChit } from './CreatureChit'
 import { CreaturePresentation } from './CreaturePresentation'
@@ -21,6 +21,14 @@ import {
   undoLabelForCommand,
 } from './LegionActions'
 import { MarkerChit } from './MarkerChit'
+import {
+  canMark,
+  isMarked,
+  legionTurnStatus,
+  markToggleLabel,
+  TURN_STATUS_LABEL,
+  type TurnMarks,
+} from '../ui/turnMarks'
 import { hasBoardDecision, type PendingStrikeAnnounce } from './BoardDecisionOverlay'
 
 export type { PendingStrikeAnnounce }
@@ -40,6 +48,27 @@ interface Props {
    * chooses which player's own control to render, `canResign` still owns WHEN).
    */
   myPlayerId?: string | null
+  /** Who is looking — decides what is shown inside stacks (`publicViewSlots`). */
+  viewer?: Viewer
+  /** This client's planning marks ("stay" / "no split"), see `ui/turnMarks.ts`. */
+  turnMarks?: TurnMarks
+  /** Toggle a planning mark; client state only, never a command. */
+  onToggleMark?: (legionId: string) => void
+}
+
+const NO_MARKS: TurnMarks = new Set()
+
+/**
+ * Whose stacks the "Your legions" list shows on this client: the seat it holds
+ * online; in hotseat the active player when human, else the one human at the
+ * table (so a lone human can look at their stacks while the AI plays).
+ */
+function listedPlayerId(state: GameState, viewer: Viewer): string | null {
+  if (viewer.kind === 'seat') return viewer.playerId
+  const active = activePlayer(state)
+  if (active.kind === 'human') return active.id
+  const humans = state.players.filter((p) => p.kind === 'human' && !p.dead)
+  return humans.length === 1 ? humans[0]!.id : null
 }
 
 /**
@@ -140,6 +169,9 @@ export function GameControls({
   interactive = true,
   pendingStrike = null,
   myPlayerId = null,
+  viewer = HOTSEAT_VIEWER,
+  turnMarks = NO_MARKS,
+  onToggleMark,
 }: Props) {
   // The confirmation is CLIENT state, not game state: it changes nothing anyone
   // else can observe, so it must not be a command and must not publish.
@@ -151,7 +183,10 @@ export function GameControls({
   // During engagement reply on an AI mover's turn, do not list every AI stack —
   // the engagement panel shows on the board overlay.
   const engagementFocus = Boolean(state.activeEngagement && !state.battle)
+  const listedId = listedPlayerId(state, viewer)
   const myLegs = engagementFocus ? [] : playerLegions(state, player.id)
+  // Your own stacks stay listed while someone else moves (it is only looking).
+  const listedLegs = engagementFocus || listedId === null ? [] : playerLegions(state, listedId)
   const endLabel = phaseEndLabel(state)
   const endCmd = phaseEndCommand(state)
   const boardDecision = hasBoardDecision(state, pendingStrike)
@@ -174,7 +209,6 @@ export function GameControls({
       : null
   const undoLabel = undoCmd ? undoLabelForCommand(undoCmd) : null
   const splitStacks = state.phase === 'Move' ? unseparatedSplitStacks(state) : []
-  const splitHexes = new Set(splitStacks.map((g) => g.hexLabel))
   // Hide generic selection panel while resolving an engagement (focus on attacker).
   const showSelected = Boolean(selected && !engagementFocus)
 
@@ -262,7 +296,7 @@ export function GameControls({
             </p>
           ) : null}
           <div className="chit-row">
-            {publicViewSlots(state, selected).map((slot, i) => {
+            {publicViewSlots(state, selected, viewer).map((slot, i) => {
               if (slot.kind === 'unknown') {
                 return <UnknownChit key={`unk-${i}`} size={48} />
               }
@@ -511,14 +545,16 @@ export function GameControls({
         />
       )}
 
-      {interactive && myLegs.length > 0 && (
+      {listedLegs.length > 0 && (
         <div className="legion-list">
           <h3>Your legions</h3>
-          {myLegs.map((leg) => {
+          {listedLegs.map((leg) => {
             const owner = state.players.find((p) => p.id === leg.playerId)!
+            const markable = interactive && onToggleMark !== undefined && canMark(state, leg)
+            const marked = isMarked(state, turnMarks, leg.id)
             return (
+              <div key={leg.id} className="legion-row">
               <button
-                key={leg.id}
                 type="button"
                 className={leg.id === state.selectedLegionId ? 'legion selected' : 'legion'}
                 onClick={() => dispatch({ type: 'selectLegion', legionId: leg.id })}
@@ -550,12 +586,33 @@ export function GameControls({
                       )
                     })}
                   </span>
-                  {leg.moved ? <span className="muted">moved</span> : null}
-                  {state.phase === 'Move' && splitHexes.has(leg.hexLabel) && !leg.moved ? (
-                    <span className="must-leave">must leave</span>
-                  ) : null}
+                  {(() => {
+                    const status = legionTurnStatus(state, leg, turnMarks)
+                    if (status === null || status === 'splitOpen') return null
+                    return (
+                      <span className={status === 'mustLeave' || status === 'mustSplit' ? 'must-leave' : `muted turn-status turn-status--${status}`}>
+                        {TURN_STATUS_LABEL[status]}
+                      </span>
+                    )
+                  })()}
                 </span>
               </button>
+              {(markable || (marked && interactive && onToggleMark)) && (
+                <button
+                  type="button"
+                  className={marked ? 'turn-mark-toggle active' : 'turn-mark-toggle'}
+                  aria-pressed={marked}
+                  title={
+                    state.phase === 'Split'
+                      ? 'A note for yourself: this stack will not split this turn'
+                      : 'A note for yourself: this stack stays where it is this turn'
+                  }
+                  onClick={() => onToggleMark!(leg.id)}
+                >
+                  {markToggleLabel(state, marked)}
+                </button>
+              )}
+              </div>
             )
           })}
         </div>

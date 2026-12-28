@@ -3,7 +3,7 @@ import { WhatsNewButton } from './WhatsNew'
 import type { AiProfileId } from '../ai/profiles'
 import { AI_PROFILE_CHOICES } from '../ai/profiles'
 import { AI_DIFFICULTY_CHOICES, normalizeAiDifficulty, type AiDifficultyId } from '../ai/difficulty'
-import type { NewGameOptions, PlayerKind } from '../engine/types'
+import { STACK_VISIBILITIES, type NewGameOptions, type PlayerKind, type StackVisibility } from '../engine/types'
 import { PLAYER_COLORS } from '../engine/types'
 import type { CuedPlayer } from '../net/cuedPlayer'
 import type { LocalPlayer } from '../net/identity'
@@ -17,6 +17,13 @@ import { CuedBadge } from './CuedBadge'
 import { LobbyPanel } from './LobbyPanel'
 import { MarkerChit } from './MarkerChit'
 import './setup.css'
+
+/** The player-facing name of each stack-visibility choice. */
+const STACK_VISIBILITY_LABEL: Record<StackVisibility, string> = {
+  revealed: 'Show only what was revealed (as against the AI)',
+  hidden: 'Hidden: only the stack height',
+  open: 'Open: show everything',
+}
 
 interface Props {
   onStart: (options: NewGameOptions) => void
@@ -82,6 +89,7 @@ export function SetupScreen({
   savedGame,
 }: Props) {
   const [variantName, setVariantName] = useState('Default')
+  const [stackVisibility, setStackVisibility] = useState<StackVisibility>('revealed')
   const meta = VARIANT_META[variantName] ?? VARIANT_META.Default!
   const maxPlayers = meta.maxPlayers
 
@@ -186,6 +194,14 @@ export function SetupScreen({
                 ))}
               </select>
               <p>{meta.blurb}</p>
+              <label htmlFor="setup-stack-visibility">Opponents' stacks</label>
+              <select id="setup-stack-visibility" value={stackVisibility} aria-label="Opponents' stacks"
+                onChange={(e) => setStackVisibility(e.target.value as StackVisibility)}>
+                {STACK_VISIBILITIES.map((v) => (
+                  <option key={v} value={v}>{STACK_VISIBILITY_LABEL[v]}</option>
+                ))}
+              </select>
+              <p>Applies to new games here and to online games you create.</p>
             </div>
 
             <div className="setup-commanders-heading">
@@ -283,6 +299,7 @@ export function SetupScreen({
               <button type="button" className="primary setup-begin"
                 onClick={() => onStart({
                   variantName,
+                  stackVisibility,
                   players: cappedRows.map((r) => ({
                     name: r.name,
                     kind: r.kind,
@@ -298,7 +315,8 @@ export function SetupScreen({
 
           <aside id="online-lobby" className="setup-online" aria-label="Online play" tabIndex={-1}>
             <LobbyPanel session={session} cued={cued} player={player} onPlayerChange={onPlayerChange}
-              variantName={variantName} maxPlayers={maxPlayers} onEnter={onOnlineEnter} />
+              variantName={variantName} maxPlayers={maxPlayers} stackVisibility={stackVisibility}
+              onEnter={onOnlineEnter} />
           </aside>
         </div>
 

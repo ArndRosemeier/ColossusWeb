@@ -15,7 +15,7 @@ import {
   listStrikeRaiseOptions,
   resolveStrike as doResolveStrike,
 } from './battleStrike'
-import { eliminateLegionToCaretaker } from './engagement'
+import { eliminateLegionToCaretaker, maybeAcquireAngel } from './engagement'
 import { listRecruits, returnEliminatedCreature } from './recruit'
 import { revealAll, revealCreatures } from './publicKnowledge'
 import type {
@@ -83,6 +83,8 @@ export function listBattleSummonSources(state: GameState, battle: BattleState): 
   const atk = state.legions.find((l) => l.id === battle.attackerLegionId)
   if (!atk || atk.creatures.length >= 7) return []
   if (battle.attackerSummoned || battle.denySummon || battle.summonState === 'tooLate') return []
+  // One summon per player per turn, across every battle of the Engagement Phase.
+  if (state.angelSummonedThisTurn) return []
   return state.legions.filter((l) => canDonateSummon(state, l, atk))
 }
 
@@ -135,6 +137,9 @@ export function applyBattleSupport(state: GameState, battle: BattleState, comman
     case 'battleSummon': {
       if (battle.phase !== 'Summon') throw new Error('Not summon phase')
       if (battle.attackerSummoned || battle.denySummon) throw new Error('Cannot summon')
+      if (state.angelSummonedThisTurn) {
+        throw new Error('Only one Angel may be summoned per turn')
+      }
       const atk = state.legions.find((l) => l.id === battle.attackerLegionId)!
       if (atk.creatures.length >= 7) throw new Error('Legion full')
       const src = state.legions.find((l) => l.id === command.fromLegionId)
@@ -172,6 +177,7 @@ export function applyBattleSupport(state: GameState, battle: BattleState, comman
         moveOriginHex: null,
       })
       battle.attackerSummoned = true
+      state.angelSummonedThisTurn = true
       closeSummonWindow(battle)
       battle.phase = 'Move'
       state.log.push(`Attacker summons ${angel.type} from ${src.markerId}`)
@@ -764,7 +770,10 @@ export function applyBattleResult(state: GameState, battle: BattleState): void {
     revealAll(legion)
   }
 
-  const pointsFor = (loserLegionId: string, fullValue: boolean) => {
+  // Titan "Engagements": a decided battle adds the FULL point value of the
+  // loser's slain characters (Colossus BattleServerSide addToBattleTally with
+  // critter.getPointValue()). Only a flee and a dead player's leftovers score half.
+  const pointsFor = (loserLegionId: string) => {
     let pts = 0
     const pool = [...battle.units, ...battle.fallen]
     for (const u of pool) {
@@ -776,8 +785,7 @@ export function applyBattleResult(state: GameState, battle: BattleState): void {
         u.creatureType === 'Titan'
           ? (state.players.find((p) => p.id === u.playerId)?.titanPower ?? 6)
           : t.power
-      const value = power * t.skill
-      pts += fullValue ? value : Math.floor(value / 2)
+      pts += power * t.skill
     }
     return pts
   }
@@ -819,7 +827,7 @@ export function applyBattleResult(state: GameState, battle: BattleState): void {
       const winner = state.players.find((p) => p.id === attacker.playerId)!
       if (atkAlive) {
         const scoreBefore = winner.score
-        winner.score += pointsFor(defender.id, false)
+        winner.score += pointsFor(defender.id)
         syncLegion(attacker)
         maybeAcquireAngel(state, winner.id, attacker, scoreBefore)
       } else {
@@ -834,7 +842,7 @@ export function applyBattleResult(state: GameState, battle: BattleState): void {
       const winner = state.players.find((p) => p.id === defender.playerId)!
       if (defAlive) {
         const scoreBefore = winner.score
-        winner.score += pointsFor(attacker.id, false)
+        winner.score += pointsFor(attacker.id)
         syncLegion(defender)
         maybeAcquireAngel(state, winner.id, defender, scoreBefore)
       } else {
@@ -853,12 +861,10 @@ export function applyBattleResult(state: GameState, battle: BattleState): void {
     (u) => u.legionId === defender.id && isUnitAlive(state, u),
   )
 
-  const fullPoints = battle.concededFullPoints === true
-
   if (atkAlive && !defAlive) {
     const winner = state.players.find((p) => p.id === attacker.playerId)!
     const scoreBefore = winner.score
-    winner.score += pointsFor(defender.id, fullPoints)
+    winner.score += pointsFor(defender.id)
     syncLegion(attacker)
     maybeAcquireAngel(state, winner.id, attacker, scoreBefore)
     eliminateLegionToCaretaker(state, defender)
@@ -866,7 +872,7 @@ export function applyBattleResult(state: GameState, battle: BattleState): void {
   } else if (defAlive && !atkAlive) {
     const winner = state.players.find((p) => p.id === defender.playerId)!
     const scoreBefore = winner.score
-    winner.score += pointsFor(attacker.id, fullPoints)
+    winner.score += pointsFor(attacker.id)
     syncLegion(defender)
     maybeAcquireAngel(state, winner.id, defender, scoreBefore)
     eliminateLegionToCaretaker(state, attacker)
@@ -877,32 +883,6 @@ export function applyBattleResult(state: GameState, battle: BattleState): void {
     if (!atkAlive) eliminateLegionToCaretaker(state, attacker)
     if (!defAlive) eliminateLegionToCaretaker(state, defender)
     checkTitanDeath(state, null)
-  }
-}
-
-function maybeAcquireAngel(
-  state: GameState,
-  playerId: string,
-  legion: Legion,
-  scoreBefore: number,
-): void {
-  const player = state.players.find((p) => p.id === playerId)
-  if (!player) return
-  const acquirables = state.variant.data.acquirables
-  if (acquirables.length === 0) return
-  const interval = acquirables[0].points
-  let earned = Math.floor(player.score / interval) - Math.floor(scoreBefore / interval)
-  while (earned > 0 && legion.creatures.length < 7) {
-    const pick =
-      [...acquirables]
-        .filter((a) => player.score >= a.points && (state.caretaker[a.name] ?? 0) > 0)
-        .sort((a, b) => b.points - a.points)[0] ?? null
-    if (!pick) break
-    state.caretaker[pick.name] -= 1
-    legion.creatures.push({ type: pick.name, hits: 0 })
-    revealCreatures(legion, [pick.name])
-    state.log.push(`${player.name} acquires an ${pick.name}!`)
-    earned -= 1
   }
 }
 
